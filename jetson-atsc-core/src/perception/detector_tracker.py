@@ -2,8 +2,8 @@
 Shared-Engine YOLO11 Batch Inference & Multi-Object Tracking Engine.
 
 Supports:
-- Batched TensorRT FP16 engine (yolo11s_fp16.engine) on Jetson Orin Nano
-- Native PyTorch CUDA/CPU fallback (Final.pt)
+- Batched TensorRT FP16 engine (yolo11s_800_v1_fp16.engine) on Jetson Orin Nano
+- Native PyTorch CUDA/CPU fallback (yolo11s_800_v1.pt)
 - Concurrent dual-camera batch tracking (frame_sys + frame_acq) in a single forward pass
 - ByteTrack integration with track trajectory and ground velocity estimation
 """
@@ -430,12 +430,14 @@ class DetectorTracker:
         from ultralytics import YOLO
 
         if not os.path.exists(self.model_path):
-            # If specified engine does not exist, check for Final.pt fallback
-            alt_pt = os.path.join(os.path.dirname(self.model_path), "Final.pt")
-            if os.path.exists(alt_pt):
-                print(f"[Detector] Engine '{self.model_path}' not found. Falling back to: {alt_pt}")
-                self.model_path = alt_pt
-                self.is_tensorrt = False
+            # If specified engine does not exist, check for PyTorch weights fallback
+            for fallback_name in ("yolo11s_800_v1.pt", "Final.pt"):
+                alt_pt = os.path.join(os.path.dirname(self.model_path), fallback_name)
+                if os.path.exists(alt_pt):
+                    print(f"[Detector] Engine '{self.model_path}' not found. Falling back to: {alt_pt}")
+                    self.model_path = alt_pt
+                    self.is_tensorrt = False
+                    break
             else:
                 raise FileNotFoundError(f"Neither model nor fallback found at: {self.model_path}")
 

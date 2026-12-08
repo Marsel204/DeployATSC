@@ -11,14 +11,14 @@ import pytest
 
 
 def models(tmp_path):
-    root=tmp_path/'models';root.mkdir()
-    (root/'Final.pt').write_bytes(b'original weights')
-    (root/'Final_fp16.engine').write_bytes(b'tested engine')
+    root=tmp_path/'models';root.mkdir(exist_ok=True)
+    (root/'yolo11s_800_v1.pt').write_bytes(b'original weights')
+    (root/'yolo11s_800_v1_fp16.engine').write_bytes(b'tested engine')
     metadata={'source_sha256':hashlib.sha256(b'original weights').hexdigest(),
               'engine_sha256':hashlib.sha256(b'tested engine').hexdigest(),
               'tensorrt_version':'test', 'compute_capability':[8,7],
-              'batch':1,'imgsz':640,'precision':'fp16'}
-    (root/'Final_fp16.engine.json').write_text(json.dumps(metadata))
+              'batch':1,'imgsz':800,'precision':'fp16'}
+    (root/'yolo11s_800_v1_fp16.engine.json').write_text(json.dumps(metadata))
     return root
 
 
@@ -32,13 +32,14 @@ def selector(monkeypatch):
 def test_valid_engine_selected_and_original_remains_available(tmp_path,monkeypatch):
     module=selector(monkeypatch);root=models(tmp_path)
     selected=module.select_model(root)
-    assert selected['path']==str(root/'Final_fp16.engine')
+    assert selected['path']==str(root/'yolo11s_800_v1_fp16.engine')
     assert selected['backend']=='tensorrt'
-    assert module.select_model(root,backend='pytorch')['path']==str(root/'Final.pt')
+    assert selected['imgsz']==800
+    assert module.select_model(root,backend='pytorch')['path']==str(root/'yolo11s_800_v1.pt')
     assert module.select_model(root,device='cpu')['backend']=='pytorch'
 
 
-@pytest.mark.parametrize('file',['Final.pt','Final_fp16.engine'])
+@pytest.mark.parametrize('file',['yolo11s_800_v1.pt','yolo11s_800_v1_fp16.engine'])
 def test_stale_or_modified_engine_binding_is_rejected(tmp_path,monkeypatch,file):
     module=selector(monkeypatch);root=models(tmp_path)
     (root/file).write_bytes(b'different')
@@ -48,11 +49,18 @@ def test_stale_or_modified_engine_binding_is_rejected(tmp_path,monkeypatch,file)
 
 def test_incompatible_runtime_and_missing_engine_have_explicit_fallback(tmp_path,monkeypatch):
     module=selector(monkeypatch);root=models(tmp_path)
+    wrong=json.loads((root/'yolo11s_800_v1_fp16.engine.json').read_text())
+    wrong['imgsz']=640
+    (root/'yolo11s_800_v1_fp16.engine.json').write_text(json.dumps(wrong))
+    assert module.select_model(root)['backend']=='pytorch'
+    with pytest.raises(ValueError,match='800'):module.select_model(root,backend='tensorrt')
+    wrong['imgsz']=800
+    (root/'yolo11s_800_v1_fp16.engine.json').write_text(json.dumps(wrong))
     monkeypatch.setattr(module,'runtime_error',lambda metadata,device:'different TensorRT runtime')
     choice=module.select_model(root)
     assert choice['backend']=='pytorch' and 'TensorRT' in choice['reason']
     with pytest.raises(ValueError,match='runtime'):module.select_model(root,backend='tensorrt')
-    (root/'Final_fp16.engine').unlink()
+    (root/'yolo11s_800_v1_fp16.engine').unlink()
     assert module.select_model(root)['backend']=='pytorch'
     with pytest.raises(ValueError):module.select_model(root,backend='tensorrt')
 
@@ -120,8 +128,10 @@ def test_real_session_binds_engine_and_weights_without_background_camera1_infere
     monkeypatch.setattr(module,'ROOT',tmp_path)
     monkeypatch.setattr(detector_module,'_still_predictor_type',lambda:object)
     made=[]
+    seen_imgsz=[]
     def load(self):
         calls=[]
+        seen_imgsz.append(self.imgsz)
         self.model=SimpleNamespace(names={0:'motorcycle',1:'car',2:'bus',3:'truck'},
             predictor=SimpleNamespace(device='synthetic:cuda',model=SimpleNamespace(fp16=False),args=SimpleNamespace(half=False)),
             track=lambda **kw:calls.append('track') or [SimpleNamespace(boxes=None)],
@@ -131,9 +141,10 @@ def test_real_session_binds_engine_and_weights_without_background_camera1_infere
     session=ObservationSession(run_payload(video_factory),tmp_path/'runs',anfis_factory=FakeANFIS)
     try:
         assert made==[[],['track']]
+        assert seen_imgsz==[800,800]
         manifest=json.loads((session.store.directory/'manifest.json').read_text())
-        assert manifest['model_hashes']['Final_fp16.engine']==hashlib.sha256(b'tested engine').hexdigest()
-        assert manifest['model_hashes']['Final.pt']==hashlib.sha256(b'original weights').hexdigest()
+        assert manifest['model_hashes']['yolo11s_800_v1_fp16.engine']==hashlib.sha256(b'tested engine').hexdigest()
+        assert manifest['model_hashes']['yolo11s_800_v1.pt']==hashlib.sha256(b'original weights').hexdigest()
         assert manifest['detector_selection']['backend']=='tensorrt'
         precision=manifest['execution']['detectors']['acquisition']
         assert precision['effective_precision']=='fp32' and precision['precision_scope']=='input_tensor'
@@ -142,3 +153,34 @@ def test_real_session_binds_engine_and_weights_without_background_camera1_infere
         assert made==[['predict'],['track']]
         assert session.telemetry()['predictions'][0]['camera_analysis']['inference_calls']==1
     finally:session.stop()
+
+
+def test_legacy_final_pt_config_resolves_to_v1_800px(tmp_path,monkeypatch,video_factory):
+    import src.ui.session_manager as sm
+    cfg=json.loads((Path(sm.CORE_ROOT)/'configs/custom_simpang5_jamika.json').read_text())
+    cfg['system']['model_path']='models/Final.pt'
+    cfg_path=tmp_path/'legacy_cfg.json'
+    cfg_path.write_text(json.dumps(cfg))
+    seen=[]
+    class StubDetector:
+        def __init__(self,path,conf_threshold=0.28,imgsz=640,**kw):
+            seen.append((path,imgsz))
+        def track(self,frames,timestamp=None):return [[] for _ in frames]
+        def update_velocities(self,*args,**kwargs):pass
+    monkeypatch.setattr(sm,'DetectorTracker',StubDetector)
+    monkeypatch.setattr(sm,'ANFISInferenceEngine',lambda *a,**kw:SimpleNamespace())
+    monkeypatch.setattr(sm,'ATSCDecisionEngine',lambda *a,**kw:SimpleNamespace(evaluate=lambda *a,**kw:SimpleNamespace(t_anfis_sec=30.0)))
+    session=sm.ReplaySession('legacy-check',str(video_factory('clip.mp4')),str(cfg_path),step_mode=True)
+    try:
+        assert seen==[(str(Path(sm.CORE_ROOT)/'models/yolo11s_800_v1.pt'),800)]
+    finally:
+        session.stop()
+    custom_cfg=dict(cfg,system={**cfg['system'],'model_path':'/mnt/checkpoints/Final.pt'})
+    custom_path=tmp_path/'custom_cfg.json'
+    custom_path.write_text(json.dumps(custom_cfg))
+    seen.clear()
+    custom_session=sm.ReplaySession('custom-check',str(video_factory('clip2.mp4')),str(custom_path),step_mode=True)
+    try:
+        assert seen==[('/mnt/checkpoints/Final.pt',640)]
+    finally:
+        custom_session.stop()

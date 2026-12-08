@@ -58,7 +58,7 @@ class ReplayDebugger:
         max_frames: Optional[int] = None,
         trace_path: Optional[str] = None,
         export_video: Optional[str] = None,
-        imgsz: int = 640,
+        imgsz: int = 800,
         trigger_interval_sec: float = 0.0,
     ) -> None:
         self.video_path = os.path.abspath(video_path)
@@ -90,7 +90,7 @@ class ReplayDebugger:
             cfg_model = sys_cfg["model_path"]
             if not os.path.isabs(cfg_model):
                 cfg_model = os.path.join(CORE_ROOT, cfg_model)
-            if os.path.exists(cfg_model) and model_path.endswith("Final.pt"):
+            if os.path.exists(cfg_model) and os.path.basename(model_path) in ("Final.pt", "yolo11s_800_v1.pt"):
                 model_path = cfg_model
 
         # Initialize core components
@@ -367,14 +367,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--source", type=str, required=True, help="Path to input MP4 video file")
     parser.add_argument("--config", type=str, default=os.path.join(CORE_ROOT, "configs/intersection_roi.json"), help="Path to intersection ROI config")
     parser.add_argument("--calib", type=str, default=os.path.join(CORE_ROOT, "configs/brica_fisheye_calib.npz"), help="Path to fisheye calibration npz")
-    parser.add_argument("--model", type=str, default=os.path.join(CORE_ROOT, "models/Final.pt"), help="Path to YOLO weights (.pt or .engine)")
+    parser.add_argument("--model", type=str, default=os.path.join(CORE_ROOT, "models/yolo11s_800_v1.pt"), help="Path to YOLO weights (.pt or .engine)")
     parser.add_argument("--anfis", type=str, default=os.path.join(CORE_ROOT, "models/anfis_sugeno.onnx"), help="Path to ANFIS ONNX model")
     parser.add_argument("--headless", action="store_true", help="Run without graphical display")
     parser.add_argument("--step", action="store_true", default=False, help="Start in paused step-by-step mode")
     parser.add_argument("--max_frames", type=int, default=None, help="Stop after processing N frames")
     parser.add_argument("--export_trace", "--trace_output", dest="export_trace", type=str, default=None, help="Path to save frame-by-frame JSONL trace")
     parser.add_argument("--export_video", type=str, default=None, help="Path to save annotated MP4 video with HUD")
-    parser.add_argument("--imgsz", type=int, default=640, help="YOLO inference resolution")
+    parser.add_argument("--imgsz", type=int, default=800, help="YOLO inference resolution")
     parser.add_argument("--trigger_interval_sec", type=float, default=0.0, help="Fallback periodic trigger interval in seconds for scenes without visible traffic light")
     return parser.parse_args()
 

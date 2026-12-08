@@ -62,10 +62,17 @@ class ReplaySession:
             if not os.path.isabs(self.calib_path):
                 self.calib_path = os.path.join(CORE_ROOT, self.calib_path)
 
-            default_model = os.path.join(CORE_ROOT, "models/Final.pt")
+            default_model = os.path.join(CORE_ROOT, "models/yolo11s_800_v1.pt")
+            legacy_model = os.path.join(CORE_ROOT, "models/Final.pt")
             self.model_path = model_path or sys_cfg.get("model_path", default_model)
             if not os.path.isabs(self.model_path):
                 self.model_path = os.path.join(CORE_ROOT, self.model_path)
+            if (
+                model_path is None
+                and not os.path.exists(self.model_path)
+                and os.path.normpath(self.model_path) == os.path.normpath(legacy_model)
+            ):
+                self.model_path = default_model
 
             self.anfis_path = anfis_path or os.path.join(CORE_ROOT, "models/anfis_sugeno.onnx")
             self.trigger_interval_sec = trigger_interval_sec
@@ -75,7 +82,12 @@ class ReplaySession:
             self.phase_monitor = OpticalPhaseMonitor.from_config(self.config)
             self.homography = HomographyEngine.from_config(self.config)
             self.metrics_extractor = TrafficMetricsExtractor.from_config(self.config, self.homography)
-            self.detector = DetectorTracker(self.model_path, conf_threshold=0.28, imgsz=640)
+            default_imgsz = 800 if "800" in os.path.basename(self.model_path) else 640
+            self.detector = DetectorTracker(
+                self.model_path,
+                conf_threshold=0.28,
+                imgsz=int(sys_cfg.get("imgsz", default_imgsz)),
+            )
 
             bounds = self.config.get("lane_metrics", {}).get("green_time_bounds_sec", [10.0, 120.0])
             self.anfis = ANFISInferenceEngine(
@@ -619,7 +631,7 @@ class SessionManager:
                 "description": payload.get("description", "User-Drawn Custom Calibration"),
                 "mode": "SINGLE_CAM",
                 "calibration_path": "configs/rectilinear_calib.npz",
-                "model_path": "models/Final.pt",
+                "model_path": "models/yolo11s_800_v1.pt",
             },
             "homography": homography_section,
             "traffic_light_monitor": {

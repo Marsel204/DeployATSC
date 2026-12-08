@@ -233,8 +233,10 @@ class ObservationSession:
             detector_factory=detector_factory or DetectorTracker
             anfis_factory=anfis_factory or ANFISInferenceEngine
             model=Path(self.model_selection["path"]);anfis=ROOT/"models/anfis_sugeno.onnx"
+            source_weights=Path(self.model_selection.get("source_weights",ROOT/"models/yolo11s_800_v1.pt"))
+            detector_imgsz=int(self.model_selection.get("imgsz",800))
             for role in self.calibrations:
-                self.detectors[role]=detector_factory(str(model),conf_threshold=.28,imgsz=640)
+                self.detectors[role]=detector_factory(str(model),conf_threshold=.28,imgsz=detector_imgsz)
             gap_tol=(min(1e-9,1e-6*self.policy.max_gap_sec)
                      if (self.identity_features is None and
                          (self.policy.fragment_continuation or self.policy.exit_persistence_sec>0))
@@ -277,7 +279,7 @@ class ObservationSession:
                 "source_mode":self.source_mode,"shared_source_test":shared,"policy":asdict(self.policy),
                 "sources":{role:c.payload["source"] for role,c in self.calibrations.items()},"calibrations":{role:{"revision":c.revision,"payload":c.payload,"scale":c.scale_status} for role,c in self.calibrations.items()},
                 "model_hashes_scope":"configured_files",
-                "model_hashes":{p.name:file_digest(str(p),p.stat().st_mtime_ns) for p in {model,ROOT/"models/Final.pt",anfis}},
+                "model_hashes":{p.name:file_digest(str(p),p.stat().st_mtime_ns) for p in {model,source_weights,anfis}},
                 "detector_selection":self.model_selection,
                 "tracking_profile":self.tracking_profile,
                 "package_versions":versions, "execution":self.execution_provenance(),

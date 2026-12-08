@@ -81,8 +81,7 @@ class EdgeDaemon:
         # Paths
         self.calib_path = os.path.join(CORE_ROOT, "configs/brica_fisheye_calib.npz")
         self.anfis_path = os.path.join(CORE_ROOT, "models/anfis_sugeno.onnx")
-        self.yolo_engine_path = os.path.join(CORE_ROOT, "models/yolo11s_fp16.engine")
-        self.yolo_pt_path = os.path.join(CORE_ROOT, "models/Final.pt")
+        self.yolo_pt_path = os.path.join(CORE_ROOT, "models/yolo11s_800_v1.pt")
         self.ledger_path = os.path.abspath(args.ledger)
 
         # Video sources
@@ -147,8 +146,8 @@ class EdgeDaemon:
         self.llm_sink = LLMAuditSink(on_audit_completed=self._handle_audit_completed)
         self.register_cycle_sink(self.llm_sink)
 
-        # 5. Initialize YOLO11 Detector Tracker
-        model_to_use = self.yolo_engine_path if os.path.exists(self.yolo_engine_path) else self.yolo_pt_path
+        # 5. Initialize YOLO11 Detector Tracker (PyTorch weights support DUAL_CAM 2-frame batches)
+        model_to_use = self.yolo_pt_path
         print(f"[EdgeDaemon] Initializing YOLO11 Detector & ByteTracker using: {model_to_use}...")
         self.detector = DetectorTracker(model_to_use, conf_threshold=0.28, imgsz=args.imgsz)
 
@@ -453,7 +452,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--config", type=str, default=os.path.join(CORE_ROOT, "configs/intersection_roi.json"), help="Path to intersection ROI config")
     parser.add_argument("--hardware_config", type=str, default=os.path.join(CORE_ROOT, "configs/hardware_config.json"), help="Path to hardware config")
     parser.add_argument("--ledger", type=str, default=os.path.join(CORE_ROOT, "field_experiment_ledger.csv"), help="Path to experiment CSV ledger")
-    parser.add_argument("--imgsz", type=int, default=640, help="YOLO inference resolution")
+    parser.add_argument("--imgsz", type=int, default=800, help="YOLO inference resolution")
     parser.add_argument("--headless", action="store_true", help="Run without graphical display window")
     parser.add_argument("--record_annotated", action="store_true", help="Record HUD-annotated video frames instead of raw stream")
     parser.add_argument("--max_cycles", type=int, default=None, help="Stop daemon gracefully after N completed cycles")

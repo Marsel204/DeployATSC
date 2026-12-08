@@ -37,7 +37,7 @@ def test_replay_debugger_headless_and_trace(tmp_path):
         video_path=video_path,
         config_path=os.path.join(CORE_ROOT, "configs/intersection_roi.json"),
         calib_path=os.path.join(CORE_ROOT, "configs/brica_fisheye_calib.npz"),
-        model_path=os.path.join(CORE_ROOT, "models/Final.pt"),
+        model_path=os.path.join(CORE_ROOT, "models/yolo11s_800_v1.pt"),
         anfis_path=os.path.join(CORE_ROOT, "models/anfis_sugeno.onnx"),
         headless=True,
         step_mode=False,

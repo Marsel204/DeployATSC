@@ -60,3 +60,17 @@ def test_custom_final_pt_class_mapping():
     assert tracker.map_class(1) == "car"
     assert tracker.map_class(2) == "bus"
     assert tracker.map_class(3) == "truck"
+
+
+def test_yolo11s_800_v1_class_mapping():
+    """Verifies that yolo11s_800_v1.pt (custom 4-class) maps 0=motorcycle, 1=car, 2=bus, 3=truck."""
+    model_path = os.path.join(CORE_ROOT, "models", "yolo11s_800_v1.pt")
+    if not os.path.exists(model_path):
+        pytest.skip("models/yolo11s_800_v1.pt not found")
+
+    tracker = DetectorTracker(model_path=model_path, imgsz=800)
+
+    assert tracker.map_class(0) == "motorcycle"
+    assert tracker.map_class(1) == "car"
+    assert tracker.map_class(2) == "bus"
+    assert tracker.map_class(3) == "truck"

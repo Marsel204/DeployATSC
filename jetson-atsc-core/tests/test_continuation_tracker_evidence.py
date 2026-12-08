@@ -146,9 +146,9 @@ def test_nonfinite_withheld_vehicle_box_makes_frame_evidence_unavailable_and_blo
 def test_callback_order_with_the_real_predictor_and_model(monkeypatch):
     """Real YOLO predictor, real stream_inference event order, real tracker callbacks;
     only the network's post-NMS output is scripted."""
-    path = os.path.join(os.path.dirname(__file__), '..', 'models', 'Final.pt')
+    path = os.path.join(os.path.dirname(__file__), '..', 'models', 'yolo11s_800_v1.pt')
     if not os.path.exists(path):
-        pytest.skip('models/Final.pt not available')
+        pytest.skip('models/yolo11s_800_v1.pt not available')
     from ultralytics.engine.results import Results
     from ultralytics.models.yolo.detect.predict import DetectionPredictor
     scripted = iter(review_repro())
@@ -468,14 +468,14 @@ def test_emitted_boxes_carry_their_raw_source_and_missing_attribution_fails_clos
     assert detector._evidence(one, (np.array([[0, 0, 4, 4.]]), np.array([1.]), np.array([.9]), np.zeros(0, int))) == (None, None)
 
 
-# --- the real predictor (models/Final.pt), only the network's post-NMS output scripted -------
+# --- the real predictor (models/yolo11s_800_v1.pt), only the network's post-NMS output scripted -------
 
 def real_detector(monkeypatch, frames, fail=lambda frame:False):
     """DetectorTracker on the real YOLO predictor and installed ByteTrack; ``fail(frame)`` makes
     BYTETracker.update raise on that frame (each call, so a fallback that re-runs it fails too)."""
-    path = os.path.join(os.path.dirname(__file__), '..', 'models', 'Final.pt')
+    path = os.path.join(os.path.dirname(__file__), '..', 'models', 'yolo11s_800_v1.pt')
     if not os.path.exists(path):
-        pytest.skip('models/Final.pt not available')
+        pytest.skip('models/yolo11s_800_v1.pt not available')
     from ultralytics.engine.results import Results
     from ultralytics.models.yolo.detect.predict import DetectionPredictor
     from ultralytics.trackers.byte_tracker import BYTETracker
