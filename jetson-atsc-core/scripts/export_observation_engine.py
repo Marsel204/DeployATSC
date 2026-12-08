@@ -17,20 +17,20 @@ def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def build_engine(weights, destination, *, exporter, runtime_info):
+def build_engine(weights, destination, *, exporter, runtime_info, imgsz=640):
     weights=Path(weights).resolve();destination=Path(destination).resolve()
     if not weights.is_file():raise ValueError('Source weights do not exist')
     if destination.suffix!='.engine':raise ValueError('Output must be an .engine file')
     destination.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.observation-export-',dir=destination.parent) as directory:
         directory=Path(directory)
-        staged=directory/'Final.pt';shutil.copy2(weights,staged)
+        staged=directory/weights.name;shutil.copy2(weights,staged)
         source_hash=sha256(staged)
         exported=Path(exporter(staged))
         if not exported.is_file() or not exported.stat().st_size:raise ValueError('Exporter produced no engine')
         pending=directory/'publish.engine';shutil.copyfile(exported,pending)
         metadata={**runtime_info,'source_sha256':source_hash,'engine_sha256':sha256(pending),
-                  'batch':1,'imgsz':640,'precision':'fp16'}
+                  'batch':1,'imgsz':int(imgsz),'precision':'fp16'}
         manifest=directory/'publish.engine.json'
         manifest.write_text(json.dumps(metadata,indent=2)+'\n')
         if sha256(weights)!=source_hash:raise ValueError('Source weights changed during export; retry the build')
@@ -42,8 +42,9 @@ def build_engine(weights, destination, *, exporter, runtime_info):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--weights',type=Path,default=ROOT/'models/Final.pt')
-    parser.add_argument('--output',type=Path,default=ROOT/'models/Final_fp16.engine')
+    parser.add_argument('--weights',type=Path,default=ROOT/'models/yolo11s_800_v1.pt')
+    parser.add_argument('--output',type=Path,default=ROOT/'models/yolo11s_800_v1_fp16.engine')
+    parser.add_argument('--imgsz',type=int,default=800)
     parser.add_argument('--device',default='cuda:0')
     parser.add_argument('--workspace',type=float,default=2.,help='TensorRT builder workspace in GiB')
     args=parser.parse_args()
@@ -54,9 +55,9 @@ def main():
     runtime={'tensorrt_version':tensorrt.__version__,
              'compute_capability':list(torch.cuda.get_device_capability(args.device))}
     def export(path):
-        return YOLO(str(path)).export(format='engine',half=True,imgsz=640,batch=1,
+        return YOLO(str(path)).export(format='engine',half=True,imgsz=args.imgsz,batch=1,
             device=args.device,workspace=args.workspace,simplify=False)
-    metadata=build_engine(args.weights,args.output,exporter=export,runtime_info=runtime)
+    metadata=build_engine(args.weights,args.output,exporter=export,runtime_info=runtime,imgsz=args.imgsz)
     print(json.dumps({'engine':str(args.output),**metadata},indent=2))
 
 

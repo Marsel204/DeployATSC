@@ -8,5 +8,10 @@ recordings/*.mp4
 data/
 .agents/
 models/yolo11s.pt
+models/yolo11n_*
+models/yolo11m_*
+models/yolo11s_640_*
+models/*_v1.onnx
+models/v1_*
 models/*.engine
 models/*.engine.json

@@ -3,7 +3,7 @@
     "description": "Custom calibration for custom_simpang5_jamika",
     "mode": "SINGLE_CAM",
     "calibration_path": "configs/rectilinear_calib.npz",
-    "model_path": "models/Final.pt"
+    "model_path": "models/yolo11s_800_v1.pt"
   },
   "homography": {
     "description": "Sidewalk-curb perspective projection to physical metric ground plane",

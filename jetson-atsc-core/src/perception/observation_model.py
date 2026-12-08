@@ -37,8 +37,9 @@ def select_model(root, device='cuda:0', backend=None):
     backend=backend or os.environ.get('ATSC_DETECTOR_BACKEND','auto')
     if backend not in ('auto','pytorch','tensorrt'):
         raise ValueError('Detector backend must be auto, pytorch or tensorrt')
-    weights=root/'Final.pt';engine=root/'Final_fp16.engine'
-    choice={'requested':backend,'backend':'pytorch','path':str(weights),'reason':'PyTorch selected'}
+    weights=root/'yolo11s_800_v1.pt';engine=root/'yolo11s_800_v1_fp16.engine'
+    choice={'requested':backend,'backend':'pytorch','path':str(weights),
+            'source_weights':str(weights),'imgsz':800,'reason':'PyTorch selected'}
     if backend=='pytorch':return choice
     reason=None
     try:
@@ -48,8 +49,8 @@ def select_model(root, device='cuda:0', backend=None):
             metadata=json.loads(engine.with_suffix('.engine.json').read_text())
             if metadata['source_sha256']!=digest(weights):reason='source weights hash differs; rebuild the engine'
             elif metadata['engine_sha256']!=digest(engine):reason='TensorRT engine hash differs'
-            elif (metadata['batch'],metadata['imgsz'],metadata['precision'])!=(1,640,'fp16'):
-                reason='TensorRT engine must be FP16, batch 1, 640 pixels'
+            elif (metadata['batch'],metadata['imgsz'],metadata['precision'])!=(1,800,'fp16'):
+                reason='TensorRT engine must be FP16, batch 1, 800 pixels'
             else:reason=runtime_error(metadata,device)
     except (OSError, ValueError, KeyError, TypeError) as error:
         reason='Invalid TensorRT engine metadata: '+str(error)
@@ -67,5 +68,7 @@ def model_for_factory(root, factory=None):
     if isinstance(factory,partial) and factory.func is DetectorTracker:
         native=True;device=factory.keywords.get('device',device)
     if native:return select_model(root,device)
-    return {'requested':'injected','backend':'injected','path':str(Path(root)/'Final.pt'),
+    weights=Path(root)/'yolo11s_800_v1.pt'
+    return {'requested':'injected','backend':'injected','path':str(weights),
+            'source_weights':str(weights),'imgsz':800,
             'reason':'Caller-provided inference component'}
